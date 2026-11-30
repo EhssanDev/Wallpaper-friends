@@ -1,0 +1,68 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // One invite code per user, used to look up a uid from a shared code.
+    // Anyone signed in can resolve a code (needed to add a friend); only the
+    // owning uid can create their own code, and it can never be changed.
+    match /inviteCodes/{code} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(uid);
+      allow delete: if false;
+
+      // My own settings for one specific friend (nickname + trust level).
+      // I can fully manage my own subcollection. A friend I haven't added
+      // yet is allowed to create exactly one doc here, keyed by their own
+      // uid - this is how "they entered my code" creates the reciprocal
+      // link in my friend list without ever letting them write anyone
+      // else's entry.
+      match /friends/{friendUid} {
+        allow read, update, delete: if isOwner(uid);
+        allow create: if isOwner(uid) || (isSignedIn() && friendUid == request.auth.uid);
+      }
+    }
+
+    // A wallpaper hand-off from one friend to another. There's no Storage
+    // product here - the picture itself is a base64 string field on the
+    // document, capped well under Firestore's 1 MiB document limit so this
+    // never needs a billing account.
+    match /requests/{requestId} {
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.imageBase64 is string
+        && request.resource.data.imageBase64.size() < 950000
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.toUid)/friends/$(request.auth.uid));
+
+      allow read: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      // Only the recipient can resolve a pending request, and only to
+      // applied/rejected - never edit who it's from/to or swap the picture.
+      allow update: if isSignedIn()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['applied', 'rejected']
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.toUid == resource.data.toUid
+        && request.resource.data.imageBase64 == resource.data.imageBase64;
+
+      allow delete: if false;
+    }
+  }
+}

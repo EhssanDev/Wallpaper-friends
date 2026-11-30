@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "409473245929",
+    "project_id": "wallpaper-friends",
+    "storage_bucket": "wallpaper-friends.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:409473245929:android:a82b573acd854794984678",
+        "android_client_info": {
+          "package_name": "dev.ehssan.wallpaperfriends"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrAD6HpdbAPyF3c6vpJ8oRECTdKWcIwtA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
